@@ -1,4 +1,11 @@
-node_modules/
-.vscode/
-config/config.yml
+.git
+.github
+.vscode
+.devcontainer
 .env
+node_modules/
+build/
+config/config.yml
+*.sketch
+*.png
+*.md
