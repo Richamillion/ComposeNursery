@@ -45,16 +45,21 @@ proxy.on('error', (err, req, res) => {
   if (!req.headers.host) {
     if ('writeHead' in res && typeof res.writeHead === 'function') {
       res.writeHead(400, { 'Content-Type': 'text/plain' });
-      res.write('Error: Request header host wasn\t specified');
+      res.write('Error: Request header host wasn\'t specified');
       res.end();
     }
     return;
   }
   const proxyHost = proxyHosts.get(req.headers.host as string);
   if ('writeHead' in res && typeof res.writeHead === 'function') {
-    res.writeHead(500, { 'Content-Type': 'text/plain' });
-    res.write(`Error: Host is not reachable ${JSON.stringify(proxyHost?.getTarget())}`);
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'text/plain' });
+      res.write(`Error: Host is not reachable ${JSON.stringify(proxyHost?.getTarget())}`);
+    }
     res.end();
+  } else if ('destroy' in res && typeof res.destroy === 'function') {
+    // WebSocket upgrades hand us the raw socket, close it so it doesn't hang
+    res.destroy();
   }
   logger.warn({ host: req.headers.host, target: proxyHost?.getTarget() }, 'Host not reachable');
 });
@@ -63,7 +68,7 @@ const proxyServer = createServer((req, res) => {
   req.headers.host = stripPortHostHeader(req.headers.host);
   if (!req.headers.host) {
     res.writeHead(400, { 'Content-Type': 'text/plain' });
-    res.write('Error: Request header host wasn\t specified');
+    res.write('Error: Request header host wasn\'t specified');
     res.end();
     return;
   }
@@ -88,11 +93,13 @@ proxyServer.on('upgrade', (req, socket, head) => {
   req.headers.host = stripPortHostHeader(req.headers.host);
   if (!req.headers.host) {
     logger.warn('Socket upgrade failed, request header host not specified');
+    socket.destroy();
     return;
   }
   const proxyHost = proxyHosts.get(req.headers.host);
   if (!proxyHost) {
     logger.warn({ host: req.headers.host }, 'Socket upgrade failed, proxy configuration missing');
+    socket.destroy();
     return;
   }
 
@@ -128,6 +135,11 @@ placeholderServer.get('*', (req, res) => {
 placeholderServer.listen(placeholderServerListeningPort, placeholderServerListeningHost);
 logger.info({ port: placeholderServerListeningPort, host: placeholderServerListeningHost }, 'Proxy placeholder server listening');
 
-process.on('SIGTERM', () => {
-  process.exit(0);
-});
+const shutdown = (signal: string) => {
+  logger.info({ signal }, 'Shutting down');
+  proxyServer.close();
+  // Don't wait for long lived connections (WebSockets) to finish
+  setTimeout(() => process.exit(0), 1000).unref();
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

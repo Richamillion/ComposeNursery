@@ -1,9 +1,10 @@
 import fs from 'fs';
+import path from 'path';
 import Chokidar from 'chokidar';
 import YAML from 'yaml';
 import logger from './Logger';
-import ProxyHost from './ProxyHost';
 import EventEmitter from 'events';
+import ProxyHost from './ProxyHost';
 
 const defaultProxyListeningPort = 80;
 const placeholderServerListeningPort = 8080;
@@ -20,7 +21,7 @@ type ProxyHostConfig = {
   stopOnTimeoutIfCpuUsageBelow?: number
   startCommand?: string
   stopCommand?: string
-  managedByCommand?: boolean
+  commandTimeoutSeconds?: number
 }
 type ApplicationConfig = {
   proxyListeningPort: number,
@@ -80,6 +81,7 @@ export default class ConfigManager {
 
   private createIfNotExist(): void {
     if (!fs.existsSync(this.configFile)) {
+      fs.mkdirSync(path.dirname(this.configFile), { recursive: true });
       fs.closeSync(fs.openSync(this.configFile, 'w'));
       logger.error('config.yml is missing, empty config file was created');
     }
@@ -93,10 +95,17 @@ export default class ConfigManager {
   }
 
   private parseConfig(): void {
-    const fileContent = fs.readFileSync(this.configFile, 'utf-8');
-    const config: ApplicationConfig = YAML.parse(fileContent);
+    let config: ApplicationConfig;
+    try {
+      const fileContent = fs.readFileSync(this.configFile, 'utf-8');
+      config = YAML.parse(fileContent);
+    } catch (err) {
+      // Keep running with the previous hosts, an invalid edit should not take everything down
+      logger.error({ error: err }, 'Config could not be read or parsed, keeping the previous config');
+      return;
+    }
 
-    if (!config || !config.proxyHosts) {
+    if (!config || !Array.isArray(config.proxyHosts)) {
       logger.error({ invalidProperty: 'proxyHosts' }, 'Config is invalid, missing property');
     } else {
       this.loadProxyHosts(config.proxyHosts);
@@ -114,10 +123,11 @@ export default class ConfigManager {
     logger.info('(Re)loading hosts, clearing all existing hosts first');
     this.clearOldProxyHosts();
     proxyHosts.forEach(proxyHostConfig => {
-      if (!ConfigManager.validateProxyHost(proxyHostConfig)) {
-        logger.error({ proxyHost: proxyHostConfig }, 'Config contains invalid proxyHost object');
+      const problem = ConfigManager.validateProxyHost(proxyHostConfig);
+      if (problem) {
+        logger.error({ proxyHost: proxyHostConfig, problem }, 'Config contains invalid proxyHost object, skipping it');
       } else {
-        const proxyHost = new ProxyHost( // TODO
+        const proxyHost = new ProxyHost(
           proxyHostConfig.domain instanceof Array
             ? proxyHostConfig.domain
             : [proxyHostConfig.domain],
@@ -141,6 +151,10 @@ export default class ConfigManager {
 
         if (proxyHostConfig.proxyUseCustomMethod) {
           proxyHost.proxyUseCustomMethod = proxyHostConfig.proxyUseCustomMethod;
+        }
+
+        if (proxyHostConfig.commandTimeoutSeconds) {
+          proxyHost.commandTimeoutSeconds = proxyHostConfig.commandTimeoutSeconds;
         }
 
         if (proxyHostConfig.stopOnTimeoutIfCpuUsageBelow) {
@@ -172,14 +186,19 @@ export default class ConfigManager {
     this.proxyHosts.clear();
   }
 
-  private static validateProxyHost(proxyHostConfig: Record<string, unknown>): boolean {
-    // TODO
-    if (!proxyHostConfig.domain) return false;
-    if (!proxyHostConfig.containerName && (!proxyHostConfig.startCommand || !proxyHostConfig.stopCommand)) return false;
-    if (!proxyHostConfig.proxyHost) return false;
-    if (!proxyHostConfig.proxyPort) return false;
-    if (!proxyHostConfig.timeoutSeconds) return false;
+  // Returns a description of the problem, or null when the proxyHost entry is valid
+  private static validateProxyHost(proxyHostConfig: Record<string, unknown>): string | null {
+    if (!proxyHostConfig || typeof proxyHostConfig !== 'object') return 'entry is not an object';
+    if (!proxyHostConfig.domain) return 'domain is missing';
+    if (!proxyHostConfig.containerName && (!proxyHostConfig.startCommand || !proxyHostConfig.stopCommand)) {
+      return 'set containerName, or both startCommand and stopCommand';
+    }
+    if (!proxyHostConfig.proxyHost) return 'proxyHost is missing';
+    if (!Number.isInteger(proxyHostConfig.proxyPort)) return 'proxyPort is missing or not a number';
+    if (typeof proxyHostConfig.timeoutSeconds !== 'number' || proxyHostConfig.timeoutSeconds <= 0) {
+      return 'timeoutSeconds is missing or not a positive number';
+    }
 
-    return true;
+    return null;
   }
 }
