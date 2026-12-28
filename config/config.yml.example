@@ -1,17 +1,18 @@
 proxyListeningPort: 80
 proxyHosts:
-  # Immich example via docker-compose
-  - domain: immich.richamillion.com
+  # A compose stack, started and stopped with commands
+  - domain: immich.example.com
     displayName: the Immich Stack
     proxyHost: 192.168.1.10
     proxyPort: 2283
     timeoutSeconds: 3600
-    stopOnTimeoutIfCpuUsageBelow: 50
     proxyUseCustomMethod: GET
+    # The compose file path is the path inside the ComposeNursery container
     startCommand: "docker compose -f /app/immich/docker-compose.yml -p immich up -d"
     stopCommand: "docker compose -f /app/immich/docker-compose.yml -p immich down"
-  # Calibre  
-  - domain: calibre.richamillion.com
+
+  # A single container, started and stopped by name
+  - domain: calibre.example.com
     containerName: calibre
     displayName: my library
     proxyHost: 192.168.1.11
@@ -19,3 +20,14 @@ proxyHosts:
     timeoutSeconds: 3600
     stopOnTimeoutIfCpuUsageBelow: 50
     proxyUseCustomMethod: GET
+
+  # Several domains and containers can share one entry, the first container is the main one
+  # - domain:
+  #     - wiki.example.com
+  #     - docs.example.com
+  #   containerName:
+  #     - wiki
+  #     - wiki-db
+  #   proxyHost: wiki
+  #   proxyPort: 3000
+  #   timeoutSeconds: 1800
