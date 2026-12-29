@@ -12,6 +12,8 @@ Compose Nursery is an HTTP reverse proxy that puts Docker containers and Compose
 
 ## Running it
 
+The image is on GHCR (`ghcr.io/richamillion/composenursery`) and Docker Hub (`richamillion/composenursery`). `latest` is always a version that has been tested on a real server first (see [Releases](#releases)).
+
 ### docker run
 
 ```bash
@@ -114,6 +116,14 @@ npm run watch   # runs src/index.ts with ts-node and restarts on changes
 npm run lint
 npm run build
 ```
+
+## Releases
+
+1. Every push to `main` builds a new image and gives it a version, for example `2026.12.29.14` (year, month, day, then the build number). It goes to `ghcr.io/richamillion/composenursery:<version>` only.
+2. That version is tested on a real server.
+3. If it passes, the **Promote image** workflow (Actions tab, Run workflow, with the version) points `latest` at that exact image on GHCR and copies it to Docker Hub as the version and as `latest`. Nothing is rebuilt.
+
+A git tag such as `v1.2.0` builds version `1.2.0` the same way, and it also needs promoting.
 
 ## License
 
