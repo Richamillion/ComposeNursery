@@ -12,7 +12,7 @@ Compose Nursery is an HTTP reverse proxy that puts Docker containers and Compose
 
 ## Running it
 
-The image is on GHCR (`ghcr.io/richamillion/composenursery`) and Docker Hub (`richamillion/composenursery`). `latest` is always a version that has been tested on a real server first (see [Releases](#releases)).
+The image is `richamillion/composenursery` on Docker Hub (also `ghcr.io/richamillion/composenursery`), for amd64 and arm64. `latest` is always a tested version; each version also has its own tag, such as `2026.12.29.12`.
 
 ### docker run
 
@@ -22,7 +22,7 @@ docker run -d --name composenursery \
   -v /path/to/config:/app/config \
   -v /path/to/immich:/app/immich \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  ghcr.io/richamillion/composenursery
+  richamillion/composenursery
 ```
 
 On the first start an empty `config.yml` is created in the config folder. Copy [config/config.yml.example](config/config.yml.example) as a starting point. Changes to `config.yml` are picked up without a restart.
@@ -34,7 +34,7 @@ Mounting the Docker socket gives full control of the host. A socket proxy such a
 ```yaml
 services:
   composenursery:
-    image: ghcr.io/richamillion/composenursery
+    image: richamillion/composenursery:latest
     restart: unless-stopped
     ports:
       - "80:80"
@@ -75,7 +75,7 @@ stopCommand: "docker compose -f /app/immich/docker-compose.yml -p immich down"
 
 Two things to watch for:
 
-- **Relative paths.** Docker Compose resolves `./data` and `.env` relative to the compose file's path inside the Compose Nursery container, then asks the host's Docker to mount that path. If the stack uses relative paths, mount its folder at the same path inside the container as on the host (for example `-v /mnt/user/appdata/immich:/mnt/user/appdata/immich`) and point `-f` at that path, or use absolute host paths in the compose file.
+- **Relative paths.** Docker Compose resolves `./data` and `.env` relative to the compose file's path inside the Compose Nursery container, then asks the host's Docker to mount that path. If the stack uses relative paths, mount its folder at the same path inside the container as on the host (for example `-v /opt/stacks/immich:/opt/stacks/immich`) and point `-f` at that path, or use absolute host paths in the compose file.
 - **Project name.** Use the same `-p` project name the stack already runs under, or Compose creates a second copy.
 
 `down` removes the stack's containers and networks; `stop` and `up -d` keep them. Both work.
@@ -83,6 +83,20 @@ Two things to watch for:
 Compose stacks are not tracked through Docker events, so the first request after Compose Nursery starts always runs `startCommand`. That is safe because `up -d` does nothing for a running stack.
 
 ## Configuration
+
+A minimal `config.yml` with one container that sleeps after an hour:
+
+```yaml
+proxyListeningPort: 80
+proxyHosts:
+  - domain: calibre.example.com
+    containerName: calibre
+    proxyHost: 192.168.1.11      # or the container name on a shared Docker network
+    proxyPort: 8081
+    timeoutSeconds: 3600
+```
+
+Point your main reverse proxy at Compose Nursery for that domain, keeping the original `Host` header. [config/config.yml.example](config/config.yml.example) has a compose-stack example too.
 
 `config.yml` has a `proxyListeningPort` (default 80, can't be 8080, which the placeholder page uses) and a list of `proxyHosts`:
 
@@ -116,14 +130,6 @@ npm run watch   # runs src/index.ts with ts-node and restarts on changes
 npm run lint
 npm run build
 ```
-
-## Releases
-
-1. Every push to `main` builds a new image and gives it a version, for example `2026.12.29.14` (year, month, day, then the build number). It goes to `ghcr.io/richamillion/composenursery:<version>` only.
-2. That version is tested on a real server.
-3. If it passes, the **Promote image** workflow (Actions tab, Run workflow, with the version) points `latest` at that exact image on GHCR and copies it to Docker Hub as the version and as `latest`. Nothing is rebuilt.
-
-A git tag such as `v1.2.0` builds version `1.2.0` the same way, and it also needs promoting.
 
 ## License
 
