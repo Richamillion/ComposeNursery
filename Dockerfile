@@ -18,6 +18,8 @@ COPY --from=build /app/build ./build
 COPY package.json ./
 COPY views ./views
 COPY config/config.yml.example ./config/config.yml.example
+# The license texts travel with the image: GPL-3.0 for the project, MIT for the original ContainerNursery code
+COPY LICENSE LICENSE-MIT ./
 
 EXPOSE 80
 # Runs as root on purpose: it needs the Docker socket (or a socket proxy, see the README)
