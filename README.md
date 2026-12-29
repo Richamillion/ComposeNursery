@@ -117,4 +117,4 @@ npm run build
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Based on [ContainerNursery](https://github.com/ItsEcholot/ContainerNursery) by ItsEcholot.
+MIT, see [LICENSE](LICENSE). Compose Nursery is maintained by [Richamillion](https://github.com/Richamillion) and based on [ContainerNursery](https://github.com/ItsEcholot/ContainerNursery) by ItsEcholot.
