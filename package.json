@@ -14,7 +14,7 @@
     "url": "git+https://github.com/Richamillion/ComposeNursery.git"
   },
   "author": "Richamillion",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "bugs": {
     "url": "https://github.com/Richamillion/ComposeNursery/issues"
   },

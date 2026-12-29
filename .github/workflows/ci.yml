@@ -62,6 +62,9 @@ jobs:
           tags: |
             type=raw,value=${{ steps.version.outputs.version }}
             type=sha
+          # Set the license label directly, since the repo now has two license files
+          labels: |
+            org.opencontainers.image.licenses=GPL-3.0-only
       - name: Log in to GHCR
         # Only pushes from main or a version tag publish the image, pull requests only build it
         if: github.event_name != 'pull_request'

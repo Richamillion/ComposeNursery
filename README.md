@@ -133,4 +133,6 @@ npm run build
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Compose Nursery is maintained by [Richamillion](https://github.com/Richamillion) and based on [ContainerNursery](https://github.com/ItsEcholot/ContainerNursery) by ItsEcholot.
+Copyright (C) 2026 [Richamillion](https://github.com/Richamillion). Licensed under the [GNU General Public License v3.0](LICENSE): you can use, share and change it, as long as you keep this credit and share your changes under the same license.
+
+Compose Nursery is based on [ContainerNursery](https://github.com/ItsEcholot/ContainerNursery) by Marc Berchtold (ItsEcholot), released under the MIT License. That notice is kept in [LICENSE-MIT](LICENSE-MIT) and still covers the original ContainerNursery code.
